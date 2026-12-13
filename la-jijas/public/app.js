@@ -1,0 +1,218 @@
+const GROUPS = [['pop', 'Populares'], ['goals', 'Goles'], ['corners', 'Córners'], ['cards', 'Tarjetas'],
+                ['stats', 'Mercados de estadísticas'], ['fh', 'Primer Tiempo'], ['hcp', 'Hándicap'], ['all', 'Todo']];
+
+// Combinadas prediseñadas (ids de selección). Solo se muestran las que existen en el partido.
+const COMBOS = [
+  ['goals:o2.5', 'corners:o9.5', 'shots:o7.5'],
+  ['x12:1', 'cards:o3.5', 'shots:o9.5'],
+  ['btts:y', 'corners:o10.5', 'fhgoals:o0.5'],
+  ['dc:1x', 'goals:o1.5', 'cards:o2.5']
+];
+
+let S = { bal: 0, matches: [], bets: [] };   // estado que viene del servidor
+let slip = [];                               // cupón (solo en el navegador)
+let tab = 'm', openM = null, grp = 'pop', stake = 10, slipOpen = false, bb = true;
+const folded = {}, showAll = {};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const color = n => `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360} 55% 42%)`;
+const av = n => `<span class="av" style="background:${color(n)}">${esc(n[0].toUpperCase())}</span>`;
+const total = () => slip.reduce((a, s) => a * s.odd, 1);
+const fdate = t => {
+  const s = new Date(t).toLocaleString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+async function api(method, url, body) {
+  try {
+    const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const data = await r.json();
+    if (!r.ok) { toast(data.error || 'Error'); return false; }
+    S = data; return true;
+  } catch { toast('No se pudo conectar con el servidor'); return false; }
+}
+
+/* ---------- Cupón ---------- */
+function put(m, k, sid) {
+  const mk = m.mk.find(x => x.k === k), sel = mk.sels.find(s => s.id === sid);
+  slip = slip.filter(s => !(s.mid === m.id && s.k === k));          // una selección por mercado
+  slip.push({ mid: m.id, k, sid, odd: sel.odd, label: sel.label, mname: mk.name, name: `${m.h} vs ${m.a}` });
+}
+function pick(mid, k, sid) {
+  const m = S.matches.find(x => x.id === mid), ex = slip.find(s => s.mid === mid && s.k === k);
+  if (ex && ex.sid === sid) { slip = slip.filter(s => s !== ex); return render(); }
+  if (!bb) slip = slip.filter(s => s.mid !== mid);                   // sin Bet Builder: una por partido
+  put(m, k, sid); render();
+}
+function addCombo(mid, i) {
+  const m = S.matches.find(x => x.id === mid); bb = true;
+  COMBOS[i].forEach(id => { const k = id.split(':')[0]; if (m.mk.some(x => x.k === k)) put(m, k, id); });
+  toast('Combinada agregada al cupón'); render();
+}
+
+/* ---------- Piezas de interfaz ---------- */
+function oddBtn(m, x, s) {
+  const on = slip.some(z => z.mid === m.id && z.sid === s.id);
+  return `<button class="odd${on ? ' sel' : ''}${m.res && s.w ? ' win' : ''}" ${m.res ? 'disabled' : ''} data-pick="${m.id}|${x.k}|${s.id}"><span>${esc(s.label)}</span><b>${s.odd.toFixed(2)}</b></button>`;
+}
+const tagOf = m => `<span class="tag${m.res ? ' end' : ''}">${m.res ? 'FINALIZADO' : 'PRÓXIMO'}</span>`;
+
+function mkCard(m, x, i) {
+  const key = m.id + ':' + x.k, def = i < 3;
+  const open = key in folded ? folded[key] : def;
+  let v = `<div class="mc"><div class="mh" data-fold="${key}|${def ? 1 : 0}"><span>${esc(x.name)}</span><span class="bbb">BB</span><span class="chev">${open ? '⌃' : '⌄'}</span></div>`;
+  if (open) {
+    const sels = x.lines && !showAll[key] ? x.sels.slice(0, 6) : x.sels;
+    v += `<div class="grid c${x.cols}">${sels.map(s => oddBtn(m, x, s)).join('')}</div>`;
+    if (x.lines && x.sels.length > 6) v += `<button class="all" data-all="${key}">${showAll[key] ? 'MOSTRAR MENOS' : 'MOSTRAR TODO'}</button>`;
+  }
+  return v + '</div>';
+}
+
+function viewCombos(m) {
+  const cards = COMBOS.map((ids, i) => {
+    const rows = ids.map(id => {
+      const mk = m.mk.find(x => x.k === id.split(':')[0]);
+      const s = mk && mk.sels.find(z => z.id === id);
+      return s ? { mk, s } : null;
+    }).filter(Boolean);
+    if (rows.length < 2) return '';
+    const o = rows.reduce((a, r) => a * r.s.odd, 1);
+    return `<div class="cb"><span class="tag pu">COMBINADA</span>` +
+      rows.map(r => `<div class="cr">○ ${esc(r.mk.name)} - <b>${esc(r.s.label)}</b></div>`).join('') +
+      `<button class="odd cbtn" data-combo="${m.id}|${i}"><span>AGREGAR AL CUPÓN</span><b>${o.toFixed(2)}</b></button></div>`;
+  }).join('');
+  return `<h3 class="sec">MEJORES CUOTAS</h3><div class="combos">${cards}</div>`;
+}
+
+/* ---------- Vistas ---------- */
+function viewList() {
+  if (!S.matches.length) return '<div class="card pad mu">Aún no hay partidos. Ve a «ADMIN» y crea uno con los nombres de los equipos.</div>';
+  return S.matches.map(m => {
+    const x = m.mk.find(k => k.k === 'x12');
+    return `<div class="card"><div class="ch"><span>${fdate(m.t)}</span>${tagOf(m)}</div>
+      <div class="teams" data-open="${m.id}">
+        <div class="team">${av(m.h)}${esc(m.h)}${m.res ? `<span class="score">${m.res.gh}</span>` : ''}</div>
+        <div class="team">${av(m.a)}${esc(m.a)}${m.res ? `<span class="score">${m.res.ga}</span>` : ''}</div>
+      </div>
+      <div class="opts3">${x.sels.map(s => oddBtn(m, x, s)).join('')}</div>
+      <button class="more" data-open="${m.id}">+${m.mk.length - 1} mercados ›</button></div>`;
+  }).join('');
+}
+
+function viewDetail(m) {
+  const r = m.res;
+  let v = `<button class="back" data-back>‹ Volver a partidos</button>
+    <div class="hero"><div class="hd">${fdate(m.t)}</div>
+      <div class="hv"><span class="ht">${esc(m.h)} ${av(m.h)}</span><span class="vs">${r ? `${r.gh} - ${r.ga}` : 'vs'}</span><span class="ht">${av(m.a)} ${esc(m.a)}</span></div>
+      ${r ? `<div class="hs">1T ${r.fhh}-${r.fha} · Córners ${r.ch + r.ca} · Tarjetas ${r.yh + r.ya} · Tiros al arco ${r.sh + r.sa}</div>` : ''}
+    </div>
+    <div class="tabs">${GROUPS.map(([g, n]) => `<button class="${grp === g ? 'on' : ''}" data-g="${g}">${n}</button>`).join('')}
+      <span class="bbt">Bet Builder <button class="sw${bb ? ' on' : ''}" data-bb></button></span></div>`;
+  if (grp === 'pop' && !r) v += viewCombos(m);
+  m.mk.filter(x => grp === 'all' || x.g.includes(grp)).forEach((x, i) => { v += mkCard(m, x, i); });
+  return v;
+}
+
+function viewBets() {
+  if (!S.bets.length) return '<div class="card pad mu">Todavía no tienes apuestas.</div>';
+  return S.bets.map(b => {
+    const st = b.st === 'pend' ? ['PENDIENTE', ''] : b.st === 'won' ? ['GANADA', ' ok'] : ['PERDIDA', ' no'];
+    return `<div class="card"><div class="ch"><span>${b.legs.length} selección(es) · Cuota ${b.odd.toFixed(2)}</span><span class="tag${st[1]}">${st[0]}</span></div><div class="pad">` +
+      b.legs.map(l => `<div class="leg">${esc(l.name)}<span>${esc(l.mname)}: ${esc(l.label)} @ ${l.odd.toFixed(2)}</span></div>`).join('') +
+      `<div class="row"><span>Apuesta S/ ${b.stake.toFixed(2)}</span><b>${b.st === 'won' ? '+ ' : 'Pago '}S/ ${(b.stake * b.odd).toFixed(2)}</b></div></div></div>`;
+  }).join('');
+}
+
+function viewAdmin() {
+  let v = `<div class="card pad"><div class="mt">Agregar partido</div>
+    <div class="f2"><input id="th" placeholder="Equipo local"><input id="ta" placeholder="Equipo visitante"></div>
+    <button class="btn" id="add">Crear partido</button>
+    <p class="mu">Solo escribes los nombres: las cuotas de más de 15 mercados se generan solas.</p></div>
+    <div class="card pad"><div class="mt">Partidos</div>`;
+  if (!S.matches.length) v += '<span class="mu">Sin partidos.</span>';
+  S.matches.forEach(m => {
+    v += `<div class="row"><span>${esc(m.h)} vs ${esc(m.a)}${m.res ? ' ✔' : ''}</span><span>${m.res ? '' : `<button class="btn s" data-sim="${m.id}">Simular resultado</button>`}<button class="btn s" data-del="${m.id}">Borrar</button></span></div>`;
+  });
+  return v + '<button class="btn s" id="reset">Reiniciar todo</button></div>';
+}
+
+function viewSlip() {
+  let h = `<div class="slip"><div class="sh">Cupón de apuestas <span class="badge">${slip.length}</span><button class="sx" data-close>✕</button></div>`;
+  if (!slip.length) return h + '<div class="empty">Elige una cuota para armar tu apuesta.</div></div>';
+  [...new Set(slip.map(s => s.mid))].forEach(mid => {
+    const legs = slip.filter(s => s.mid === mid);
+    h += `<div class="sg"><div class="sgh"><span>${esc(legs[0].name)}</span>${legs.length > 1 ? '<span class="tag pu">BET BUILDER</span>' : ''}</div>` +
+      legs.map(s => `<div class="sl"><div class="t"><b>${esc(s.label)}</b><span>${esc(s.mname)}</span></div><span class="o">${s.odd.toFixed(2)}</span><button class="rm" data-rm="${s.mid}|${s.k}">✕</button></div>`).join('') + '</div>';
+  });
+  return h + `<div class="sb">
+    <div class="row"><span class="mu">Cuota total</span><b>${total().toFixed(2)}</b></div>
+    <input id="stake" type="number" min="1" value="${stake}" placeholder="Monto a apostar">
+    <div class="quick"><button data-q="5">+5</button><button data-q="20">+20</button><button data-q="100">+100</button></div>
+    <div class="row"><span class="mu">Ganancia posible</span><b id="pw"></b></div>
+    <button class="btn" id="place"></button>
+    <button class="btn s" id="clr">Vaciar cupón</button></div></div>`;
+}
+
+function updateTotals() {
+  if (!$('pw')) return;
+  $('pw').textContent = 'S/ ' + (stake * total()).toFixed(2);
+  $('place').textContent = 'APOSTAR S/ ' + stake.toFixed(2);
+}
+
+function render() {
+  $('bal').textContent = S.bal.toFixed(2);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  const m = S.matches.find(x => x.id === openM);
+  $('view').innerHTML = tab === 'm' ? (m ? viewDetail(m) : viewList()) : tab === 'b' ? viewBets() : viewAdmin();
+  $('slip').innerHTML = viewSlip();
+  $('slip').classList.toggle('open', slipOpen && slip.length > 0);
+  const fab = $('fab');
+  fab.classList.toggle('show', slip.length > 0 && !slipOpen);
+  fab.innerHTML = `<span>Cupón · ${slip.length} selección(es)</span><span>Cuota ${total().toFixed(2)}</span>`;
+  const st = $('stake');
+  if (st) st.oninput = () => { stake = +st.value || 0; updateTotals(); };
+  updateTotals();
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button, [data-open], [data-fold]'); if (!t) return;
+  const d = t.dataset;
+  if (d.t) { tab = d.t; openM = null; return render(); }
+  if (d.open) { openM = +d.open; grp = 'pop'; window.scrollTo(0, 0); return render(); }
+  if (d.back !== undefined) { openM = null; return render(); }
+  if (d.g) { grp = d.g; return render(); }
+  if (d.bb !== undefined) { bb = !bb; if (!bb) { const seen = new Set(); slip = slip.filter(s => !seen.has(s.mid) && seen.add(s.mid)); } return render(); }
+  if (d.fold) { const [key, def] = d.fold.split('|'); folded[key] = !(key in folded ? folded[key] : def === '1'); return render(); }
+  if (d.all) { showAll[d.all] = !showAll[d.all]; return render(); }
+  if (d.pick) { const [mid, k, sid] = d.pick.split('|'); return pick(+mid, k, sid); }
+  if (d.combo) { const [mid, i] = d.combo.split('|'); return addCombo(+mid, +i); }
+  if (d.rm) { const [mid, k] = d.rm.split('|'); slip = slip.filter(s => !(s.mid === +mid && s.k === k)); return render(); }
+  if (d.q) { stake += +d.q; return render(); }
+  if (d.sim) { await api('POST', `/api/matches/${d.sim}/simulate`); toast('Resultado simulado'); return render(); }
+  if (d.del) { const id = +d.del; slip = slip.filter(s => s.mid !== id); if (openM === id) openM = null; await api('DELETE', `/api/matches/${id}`); return render(); }
+  if (d.close !== undefined) { slipOpen = false; return render(); }
+  if (t.id === 'add') {
+    const h = $('th').value.trim(), a = $('ta').value.trim();
+    if (!h || !a) return toast('Escribe los dos equipos');
+    if (await api('POST', '/api/matches', { h, a })) { tab = 'm'; openM = null; toast('Partido creado'); }
+    return render();
+  }
+  if (t.id === 'clr') { slip = []; slipOpen = false; return render(); }
+  if (t.id === 'reset') { slip = []; openM = null; await api('POST', '/api/reset'); return render(); }
+  if (t.id === 'fab') { slipOpen = true; return render(); }
+  if (t.id === 'place') {
+    const legs = slip.map(s => ({ mid: s.mid, k: s.k, sid: s.sid }));
+    if (await api('POST', '/api/bets', { stake, legs })) { slip = []; slipOpen = false; tab = 'b'; toast('¡Apuesta realizada!'); }
+    render();
+  }
+});
+
+fetch('/api/state').then(r => r.json()).then(d => { S = d; render(); });
