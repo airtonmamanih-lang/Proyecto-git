@@ -1,4 +1,4 @@
-const GROUPS = [['pop', 'Populares'], ['goals', 'Goles'], ['corners', 'Córners'], ['cards', 'Tarjetas'],
+const GROUPS = [['pop', 'Populares'], ['goals', 'Goles'], ['corners', 'Córners'], ['cards', 'Tarjetas'], ['scorer', 'Goleadores'],
                 ['stats', 'Mercados de estadísticas'], ['fh', 'Primer Tiempo'], ['hcp', 'Hándicap'], ['all', 'Todo']];
 
 const COMBOS = [
@@ -128,12 +128,15 @@ function viewList() {
   }).join('');
 }
 
+// Nombres de los jugadores que anotaron (según el mercado "Jugador anota gol")
+const scorersOf = m => m.mk.filter(x => x.k === 'scorerh' || x.k === 'scorera').flatMap(x => x.sels.filter(s => s.w).map(s => s.label));
+
 function viewDetail(m) {
   const r = m.res;
   let v = `<button class="back" data-back>‹ Volver a partidos</button>
     <div class="hero"><div class="hd">${fdate(m.t)}</div>
       <div class="hv"><span class="ht">${esc(m.h)} ${av(m.h)}</span><span class="vs">${r ? `${r.gh} - ${r.ga}` : 'vs'}</span><span class="ht">${av(m.a)} ${esc(m.a)}</span></div>
-      ${r ? `<div class="hs">1T ${r.fhh}-${r.fha} · Córners ${r.ch + r.ca} · Tarjetas ${r.yh + r.ya} · Tiros al arco ${r.sh + r.sa}</div>` : ''}
+      ${r ? `<div class="hs">1T ${r.fhh}-${r.fha} · Córners ${r.ch + r.ca} · Tarjetas ${r.yh + r.ya} · Tiros al arco ${r.sh + r.sa}${scorersOf(m).length ? ' · Goles de: ' + esc(scorersOf(m).join(', ')) : ''}</div>` : ''}
     </div>
     <div class="tabs">${GROUPS.map(([g, n]) => `<button class="${grp === g ? 'on' : ''}" data-g="${g}">${n}</button>`).join('')}
       <span class="bbt">Bet Builder <button class="sw${bb ? ' on' : ''}" data-bb></button></span></div>`;

@@ -132,6 +132,75 @@ const r2 = x => Math.round(x * 100) / 100;
 const MARGIN = 0.93;
 const odd = p => Math.max(1.05, r2(MARGIN / Math.min(Math.max(p, 0.03), 0.97)));
 
+// ---------- Jugadores por equipo (apuesta "Jugador anota gol") ----------
+const TEAMS = {
+  G1: { nombre: 'FISICHULONES', jugadores: [
+    'Edson Daniel Erazo Huaman', 'Fabrizio David Cerna Pariona', 'Fabian Matias Alvarez',
+    'Herrera Quiñones Luis Guillermo', 'Jefersson Aarón Cconislla Puma', 'Colque Canales Cristopher Kevin',
+    'Zegarra Huaman Matias Nicolas', 'Celis Viera Jhonatan Felix', 'Anastacio Garcia Nilthon Pascual',
+    'Gomez Gutierrez David Adrian', 'Aiquipa Fernandez Alonso David', 'Diaz Padilla Piero Aaron'
+  ] },
+  G2: { nombre: 'LOS CAMINANTES FC', jugadores: [
+    'Jhon Jairo Florecin Sernaque', 'Paolo Alfredo Luyo García', 'Sebastian Emanuel Machaca Ponce',
+    'Aldo Laura Ñahuinripa', 'José Javier Gutiérrez Bicerra', 'Yeffry Paolo Huari Velásquez',
+    'Fabricio Paolo Huere Sanchez', 'Jesus Jamir Braco Quiñonez', 'Nelson Enrique Cárdenas Barrientos'
+  ] },
+  G3: { nombre: 'VODKA JUNIORS FC', jugadores: [
+    'Flores Culqui, Luis Brandon', 'Ligas Saravia, Sebastian Alexander', 'Mamani Huahualuque, Airton Abedal',
+    'Marina Mitma, Rafael Ricardo', 'Moreno Munaylla, José Mauricio', 'Navarro Cordova, Pablo Alonso',
+    'Ortiz Pareja, Alvaro André', 'Quicaño Barrientos, Siang Alexander', 'Quispe Carhuancota, Juan Pablo',
+    'Rios Tayo, Bruno Valentino', 'Riveros Huallpa, Leonardo Mijael'
+  ] },
+  G4: { nombre: 'LOS SERGIOS FC', jugadores: [
+    'Sanchez Hinostroza Jose Jamir', 'Marin Yachachin Fabio Alexander', 'Barrientos Soto Cristhian Alexander',
+    'Pacara Ponciano Jose Miguel', 'Matias Lomas Juan Jesus', 'Paez Laura Sebastian Johan',
+    'Oropeza Cubas Edwin Josue', 'Montenegro Muñoz Jean Ricardo', 'Loaiza Gonzales Mateo Sebastian',
+    'Torres Limaylla Victor Jesus'
+  ] },
+  G5: { nombre: 'NO STARS', jugadores: [
+    'Jefferson Giovanni Leon Gutierrez', 'Ricra Vargas Willy Ibraim', 'Jorge Luis Cabezas Zavala',
+    'Arian David Orozco Galarreta', 'Arpasi Nole Alejandro Rafael', 'Ruiz Riva Jhon Aldair',
+    'Poblete Rengifo Emanuel Alfonso', 'Mathias Franco Salazar Trigoso', 'Angel Josue Cruz Mora',
+    'Adrian Garcia Prado'
+  ] },
+  G6: { nombre: 'LOS HIJOS DE BOBASEX', jugadores: [
+    'Christopher Josue Salazar Huamani', 'Manuel Castillo Flores', 'Jesús Castillo Sáez',
+    'Angel Bobadilla Sanz', 'Marlon Morales Japa', 'Andreé Sebastián Teves Borja',
+    'Torrealva Lopez, Geremy Favian', 'Vilcapoma Ames Sebastián', 'Fernandez Quique, Jose Manuel'
+  ] }
+};
+
+// Normaliza (sin tildes, sin espacios ni símbolos) para comparar nombres de equipo
+const normTeam = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// Acepta "G3", "VODKA JUNIORS FC", "vodka juniors", etc.
+function findTeam(name) {
+  const n = normTeam(name);
+  if (!n) return null;
+  for (const [code, t] of Object.entries(TEAMS)) {
+    const full = normTeam(t.nombre);
+    if (n === code || n === full) return t;
+    if (n.length >= 4 && (full.startsWith(n) || n.includes(full))) return t;
+  }
+  return null;
+}
+
+// Mercado "Jugador anota gol" (uno por equipo, solo si el equipo está en TEAMS)
+function scorerMarkets(h, a) {
+  const out = [];
+  [['h', h, 2.0], ['a', a, 1.5]].forEach(([side, name, mean]) => {
+    const t = findTeam(name);
+    if (!t) return;
+    const n = t.jugadores.length;
+    const sels = t.jugadores.map((p, i) => {
+      const prob = (1 - Math.exp(-mean / n)) * (1 + (Math.random() - 0.5) * 0.4);
+      return { id: `scorer${side}:${i}`, label: p, odd: odd(prob) };
+    });
+    out.push({ k: `scorer${side}`, name: `${t.nombre} - Jugador anota gol`, g: ['scorer', 'goals'], cols: 2, lines: true, sels });
+  });
+  return out;
+}
+
 const LINES = {
   goals:     { name: 'Goles totales Más/Menos',          g: ['pop', 'goals'],     lines: [0.5, 1.5, 2.5, 3.5, 4.5], mean: 2.7, sc: 0.9 },
   corners:   { name: 'Más/Menos Córners',                g: ['pop', 'corners'],   lines: [7.5, 8.5, 9.5, 10.5, 11.5], mean: 9.8, sc: 2.2 },
@@ -189,9 +258,17 @@ function makeMarkets(h, a) {
     { k: 'oddeven', name: 'Goles Par/Impar', g: ['goals'], cols: 2, sels: [sel('oddeven:o', 'Impar', 0.5), sel('oddeven:e', 'Par', 0.5)] },
     { k: 'fh1x2', name: 'Resultado Primer Tiempo', g: ['fh'], cols: 3, sels: [sel('fh1x2:1', h, ph1), sel('fh1x2:x', 'Empate', 1 - f), sel('fh1x2:2', a, pa1)] },
     lineMarket('fhgoals'), lineMarket('fhcorners'), lineMarket('fhcards'),
-    hcp
+    hcp,
+    ...scorerMarkets(h, a)
   ];
 }
+
+// Agrega el mercado a partidos viejos (aún sin jugar) que se crearon antes de esta función
+D.matches.forEach(m => {
+  if (m.res) return;
+  const extra = scorerMarkets(m.h, m.a).filter(x => !m.mk.some(y => y.k === x.k));
+  if (extra.length) { m.mk.push(...extra); save(); }
+});
 
 const STAT = {
   goals: r => r.gh + r.ga, hgoals: r => r.gh, agoals: r => r.ga, fhgoals: r => r.fhh + r.fha,
@@ -210,18 +287,26 @@ function wins(sid, r) {
     case 'bothcards': return (r.yh > 0 && r.ya > 0) === (c === 'y');
     case 'fh1x2': return c === '1' ? r.fhh > r.fha : c === '2' ? r.fha > r.fhh : r.fhh === r.fha;
     case 'hcp': { const L = parseFloat(c.slice(1)); return c[0] === 'h' ? r.gh + L > r.ga : r.ga + L > r.gh; }
+    case 'scorerh': return (r.sch || []).includes(+c);
+    case 'scorera': return (r.sca || []).includes(+c);
     case 'oddeven': return ((r.gh + r.ga) % 2 === 1) === (c === 'o');
   }
   return false;
 }
 
-function playMatch() {
+function playMatch(m) {
   const gh = rnd(0, 4), ga = rnd(0, 3), ch = rnd(2, 9), ca = rnd(1, 8), yh = rnd(0, 4), ya = rnd(0, 4);
+  // Por cada gol se elige al azar qué jugador del equipo lo anotó
+  const scorers = (team, goals) => {
+    const t = findTeam(team);
+    return t ? Array.from({ length: goals }, () => rnd(0, t.jugadores.length - 1)) : [];
+  };
   return {
     gh, ga, fhh: rnd(0, gh), fha: rnd(0, ga),
     ch, ca, fhch: rnd(0, Math.ceil(ch * 0.6)), fhca: rnd(0, Math.ceil(ca * 0.6)),
     yh, ya, fhyh: rnd(0, yh), fhya: rnd(0, ya),
-    sh: rnd(1, 8), sa: rnd(0, 7)
+    sh: rnd(1, 8), sa: rnd(0, 7),
+    sch: scorers(m.h, gh), sca: scorers(m.a, ga)
   };
 }
 
@@ -245,7 +330,7 @@ app.delete('/api/matches/:id', (req, res) => {
 app.post('/api/matches/:id/simulate', (req, res) => {
   const m = D.matches.find(x => x.id === +req.params.id);
   if (!m || m.res) return res.status(400).json({ error: 'Partido no válido' });
-  m.res = playMatch();
+  m.res = playMatch(m);
   m.mk.forEach(x => x.sels.forEach(s => { s.w = wins(s.id, m.res); }));
 
   D.bets.forEach(b => {
