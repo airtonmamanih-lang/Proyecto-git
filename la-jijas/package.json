@@ -1,8 +1,23 @@
 {
   "name": "la-jijas",
-  "version": "1.0.0",
-  "description": "Casa de apuestas por estadísticas (demo con saldo virtual)",
-  "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
-  "dependencies": { "express": "^4.19.2" }
+  "version": "2.0.0",
+  "description": "La Jijas - Casa de apuestas deportivas por estadísticas (saldo virtual, SQLite/MySQL)",
+  "main": "src/servidor.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "semilla": "node src/bd/semilla.js",
+    "test": "node --test pruebas/*.test.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "mysql2": "^3.11.5"
+  }
 }

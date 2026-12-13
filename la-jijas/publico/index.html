@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>La Jijas · Casa de Apuestas Deportivas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/diseno.css">
+  <link rel="stylesheet" href="css/apuestas.css">
+  <link rel="stylesheet" href="css/galeria.css">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="logo" href="/">🐻 LA JIJAS</a>
+    <div class="bar-usuario" id="barraUsuario"></div>
+  </div>
+  <nav id="nav">
+    <button data-vista="partidos" class="on">APUESTAS DEPORTIVAS</button>
+    <button data-vista="apuestas">MIS APUESTAS</button>
+    <button data-vista="billetera">BILLETERA</button>
+    <button data-vista="clasificacion">CLASIFICACIÓN</button>
+    <button data-vista="galeria">GALERÍA</button>
+    <button data-vista="admin" id="navAdmin" hidden>ADMIN</button>
+  </nav>
+</header>
+
+<!-- Portada interactiva -->
+<section id="portada" class="cover">
+  <div class="hl"><div class="hb"></div><div class="hf"></div></div>
+  <div class="hl"><div class="hb"></div><div class="hf"></div></div>
+  <div class="hov"></div>
+  <div class="hin">
+    <span class="hk">APUESTAS POR ESTADÍSTICAS · SALDO VIRTUAL</span>
+    <h1>🐻 LA JIJAS</h1>
+    <p>Goles, córners, tarjetas y tiros al arco. Crea tu cuenta, arma combinadas con Bet Builder y sigue resultados reales con historial completo.</p>
+    <div class="hcta">
+      <button class="btn" id="irPartidos">Ver partidos</button>
+      <button class="btn s" data-vista="galeria">Ver galería</button>
+    </div>
+  </div>
+  <div class="hfoot"><span class="hcap" id="hcap"></span><div class="hth" id="hth"></div></div>
+</section>
+
+<main class="wrap">
+  <section id="vista"></section>
+  <aside id="cupon"></aside>
+</main>
+
+<footer class="foot">La Jijas · Plataforma con dinero virtual · +18 · Juega con responsabilidad</footer>
+
+<button id="fab"></button>
+<div id="aviso"></div>
+
+<!-- Modal genérico (login, registro, resultados reales, editar cuotas, confirmaciones) -->
+<div id="modalFondo" class="modal-fondo" hidden>
+  <div class="modal-caja" role="dialog" aria-modal="true">
+    <div class="modal-cabecera">
+      <h3 id="modalTitulo"></h3>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div id="modalCuerpo" class="modal-cuerpo"></div>
+  </div>
+</div>
+
+<!-- Visor de fotos (lightbox) -->
+<div id="lb" class="lb" hidden>
+  <button class="lbx" data-lb="close" aria-label="Cerrar">✕</button>
+  <button class="lbn prev" data-lb="prev" aria-label="Anterior">‹</button>
+  <figure class="lbf"><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+  <button class="lbn next" data-lb="next" aria-label="Siguiente">›</button>
+  <div class="lbc" id="lbCount"></div>
+</div>
+
+<script type="module" src="js/principal.js"></script>
+</body>
+</html>
