@@ -269,6 +269,65 @@ function updateTotals() {
   $('place').textContent = 'APOSTAR S/ ' + stake.toFixed(2);
 }
 
+const EQUIPOS_B25 = [
+  {
+    grupo: 'G1',
+    nombre: 'Fisichulones F.C.',
+    img: 'img/equipos/fisichulones.jpeg',
+    desc: 'Campeón de la 2ra edición en el ciclo 25-ii. ya despues full decadencia'
+  },
+  {
+    grupo: 'G2',
+    nombre: 'Los Caminantes FC',
+    img: 'img/equipos/caminantes.jpeg',
+    desc: 'El equipo más borracho en la liga.'
+  },
+  {
+    grupo: 'G3',
+    nombre: 'Vodka Juniors',
+    img: 'img/equipos/vodka-juniors.jpeg',
+    desc: 'Conocido por perder finales.'
+  },
+  {
+    grupo: 'G4',
+    nombre: 'Los Sergios FC',
+    img: 'img/equipos/sergios.jpeg',
+    desc: 'Equipo con gran potencial pero juegan pal chow. parcha creeper'
+  },
+  {
+    grupo: 'G5',
+    nombre: 'G5 No-Stars',
+    img: 'img/equipos/g5-no-stars.jpeg',
+    desc: 'Full fracasaos pechofrios. bien jeick'
+  },
+  {
+    grupo: 'G6',
+    nombre: 'Los Hijos de Bobasex',
+    img: 'img/equipos/bobasex.jpeg',
+    desc: 'Esta sección existe???.'
+  }
+];
+
+function viewTeams() {
+  return `
+    <div style="margin-bottom:16px;">
+      <h2 style="margin:0 0 4px;">Equipos B25</h2>
+      <p class="mu" style="margin:0;">Escuadras oficiales participantes de la promoción B25.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;">
+      ${EQUIPOS_B25.map(eq => `
+        <div class="card pad" style="display:flex;flex-direction:column;align-items:center;text-align:center;">
+          <span class="tag" style="align-self:flex-end;margin-bottom:8px;">${esc(eq.grupo)}</span>
+          <img src="${esc(eq.img)}" alt="${esc(eq.nombre)}"
+               style="width:120px;height:120px;object-fit:contain;border-radius:12px;background:#141113;padding:8px;margin-bottom:12px;">
+          <h3 style="margin:0 0 8px;font-size:1.08rem;">${esc(eq.nombre)}</h3>
+          <p class="mu" style="margin:0;font-size:0.88rem;line-height:1.45;">${esc(eq.desc)}</p>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
 function render() {
   $('bal').textContent = S.bal.toFixed(2);
   if ($('userBtn')) {
@@ -279,6 +338,7 @@ function render() {
   $('view').innerHTML =
     tab === 'm' ? (m ? viewDetail(m) : viewList()) :
     tab === 'b' ? viewBets() :
+    tab === 'e' ? viewTeams() :
     tab === 'g' ? viewGallery() :
     tab === 'u' ? viewAccount() :
     viewAdmin();
