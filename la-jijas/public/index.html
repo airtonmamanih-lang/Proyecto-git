@@ -5,19 +5,38 @@
 <title>La Jijas · Apuestas deportivas</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="gallery.css">
 </head>
 <body>
 <header class="top">
   <div class="bar">
-    <a class="logo" href="/">INTERSECCIONES B25</a>
-    <div class="bal"><small>Saldo</small><b>S/ <span id="bal">100.00</span></b></div>
+    <a class="logo" href="/">🐻 LA JIJAS</a>
+    <div class="bal"><small>Saldo</small><b>S/ <span id="bal">0.00</span></b></div>
   </div>
   <nav id="nav">
     <button data-t="m" class="on">APUESTAS DEPORTIVAS</button>
     <button data-t="b">MIS APUESTAS</button>
+    <button data-t="g">GALERÍA</button>
     <button data-t="a">ADMIN</button>
   </nav>
 </header>
+
+<!-- Portada con imágenes interactivas -->
+<section id="hero" class="cover">
+  <div class="hl"><div class="hb"></div><div class="hf"></div></div>
+  <div class="hl"><div class="hb"></div><div class="hf"></div></div>
+  <div class="hov"></div>
+  <div class="hin">
+    <span class="hk">APUESTAS POR ESTADÍSTICAS</span>
+    <h1>🐻 LA JIJAS</h1>
+    <p>Goles, córners, tarjetas y tiros al arco. Arma tu combinada con Bet Builder y apuesta con saldo virtual.</p>
+    <div class="hcta">
+      <button class="btn" id="heroGo">Ver partidos</button>
+      <button class="btn s" data-t="g">Ver galería</button>
+    </div>
+  </div>
+  <div class="hfoot"><span class="hcap" id="hcap"></span><div class="hth" id="hth"></div></div>
+</section>
 
 <main class="wrap">
   <section id="view"></section>
@@ -29,6 +48,16 @@
 <button id="fab"></button>
 <div id="toast"></div>
 
+<!-- Visor de fotos (lightbox) -->
+<div id="lb" class="lb" hidden>
+  <button class="lbx" data-lb="close" aria-label="Cerrar">✕</button>
+  <button class="lbn prev" data-lb="prev" aria-label="Anterior">‹</button>
+  <figure class="lbf"><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+  <button class="lbn next" data-lb="next" aria-label="Siguiente">›</button>
+  <div class="lbc" id="lbCount"></div>
+</div>
+
+<script src="gallery.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

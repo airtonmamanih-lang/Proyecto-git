@@ -170,7 +170,8 @@ function render() {
   $('bal').textContent = S.bal.toFixed(2);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const m = S.matches.find(x => x.id === openM);
-  $('view').innerHTML = tab === 'm' ? (m ? viewDetail(m) : viewList()) : tab === 'b' ? viewBets() : viewAdmin();
+  $('view').innerHTML = tab === 'm' ? (m ? viewDetail(m) : viewList()) : tab === 'b' ? viewBets() : tab === 'g' ? viewGallery() : viewAdmin();
+  $('hero').hidden = !(tab === 'm' && !m);   // la portada solo se ve en la página de inicio
   $('slip').innerHTML = viewSlip();
   $('slip').classList.toggle('open', slipOpen && slip.length > 0);
   const fab = $('fab');
