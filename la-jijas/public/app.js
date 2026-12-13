@@ -1,7 +1,6 @@
 const GROUPS = [['pop', 'Populares'], ['goals', 'Goles'], ['corners', 'Córners'], ['cards', 'Tarjetas'],
                 ['stats', 'Mercados de estadísticas'], ['fh', 'Primer Tiempo'], ['hcp', 'Hándicap'], ['all', 'Todo']];
 
-// Combinadas prediseñadas (ids de selección). Solo se muestran las que existen en el partido.
 const COMBOS = [
   ['goals:o2.5', 'corners:o9.5', 'shots:o7.5'],
   ['x12:1', 'cards:o3.5', 'shots:o9.5'],
@@ -9,8 +8,29 @@ const COMBOS = [
   ['dc:1x', 'goals:o1.5', 'cards:o2.5']
 ];
 
-let S = { bal: 0, matches: [], bets: [] };   // estado que viene del servidor
-let slip = [];                               // cupón (solo en el navegador)
+const ESCUELAS_UNMSM = [
+  'Ingeniería de Sistemas', 'Ingeniería de Software', 'Ciencias de la Computación', 'Inteligencia Artificial',
+  'Ingeniería Industrial', 'Ingeniería Textil y Confecciones', 'Ingeniería de Seguridad y Salud en el Trabajo',
+  'Ingeniería Electrónica', 'Ingeniería Eléctrica', 'Ingeniería de Telecomunicaciones', 'Ingeniería Biomédica',
+  'Ingeniería Civil', 'Ingeniería Geológica', 'Ingeniería Geográfica', 'Ingeniería de Minas', 'Ingeniería Metalúrgica', 'Ingeniería Ambiental',
+  'Ingeniería Química', 'Ingeniería Agroindustrial', 'Química',
+  'Matemática', 'Estadística', 'Investigación Operativa', 'Computación Científica',
+  'Física', 'Ingeniería Mecánica de Fluidos', 'Geofísica',
+  'Ciencias Biológicas', 'Genética y Biotecnología', 'Microbiología y Parasitología',
+  'Medicina Humana', 'Obstetricia', 'Enfermería', 'Tecnología Médica', 'Nutrición',
+  'Farmacia y Bioquímica', 'Ciencia de los Alimentos', 'Toxicología', 'Odontología', 'Medicina Veterinaria',
+  'Psicología', 'Psicología Organizacional y de la Gestión Humana',
+  'Administración', 'Administración de Turismo', 'Administración de Negocios Internacionales', 'Marketing',
+  'Contabilidad', 'Gestión Tributaria', 'Auditoría Empresarial y del Sector Público',
+  'Economía', 'Economía Pública', 'Economía Internacional',
+  'Derecho', 'Ciencia Política', 'Literatura', 'Filosofía', 'Lingüística', 'Comunicación Social', 'Arte',
+  'Historia', 'Sociología', 'Antropología', 'Arqueología', 'Trabajo Social', 'Geografía', 'Educación', 'Educación Física'
+];
+
+let S = { bal: 0, matches: [], bets: [] };
+let currentUser = JSON.parse(localStorage.getItem('jijas_user') || 'null');
+let authMode = 'register'; // 'login' o 'register'
+let slip = [];
 let tab = 'm', openM = null, grp = 'pop', stake = 10, slipOpen = false, bb = true;
 const folded = {}, showAll = {};
 
@@ -25,8 +45,10 @@ const fdate = t => {
 };
 
 function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+  const t = $('toast');
+  if (!t) return alert(msg);
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800);
 }
 
 async function api(method, url, body) {
@@ -41,13 +63,13 @@ async function api(method, url, body) {
 /* ---------- Cupón ---------- */
 function put(m, k, sid) {
   const mk = m.mk.find(x => x.k === k), sel = mk.sels.find(s => s.id === sid);
-  slip = slip.filter(s => !(s.mid === m.id && s.k === k));          // una selección por mercado
+  slip = slip.filter(s => !(s.mid === m.id && s.k === k));
   slip.push({ mid: m.id, k, sid, odd: sel.odd, label: sel.label, mname: mk.name, name: `${m.h} vs ${m.a}` });
 }
 function pick(mid, k, sid) {
   const m = S.matches.find(x => x.id === mid), ex = slip.find(s => s.mid === mid && s.k === k);
   if (ex && ex.sid === sid) { slip = slip.filter(s => s !== ex); return render(); }
-  if (!bb) slip = slip.filter(s => s.mid !== mid);                   // sin Bet Builder: una por partido
+  if (!bb) slip = slip.filter(s => s.mid !== mid);
   put(m, k, sid); render();
 }
 function addCombo(mid, i) {
@@ -143,6 +165,84 @@ function viewAdmin() {
   return v + '<button class="btn s" id="reset">Reiniciar todo</button></div>';
 }
 
+/* ---------- Vista de Cuenta (Login / Registro SQLite) ---------- */
+function viewAccount() {
+  if (currentUser) {
+    return `<div class="auth-box">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        ${av(currentUser.nombre_completo)}
+        <div>
+          <h3 style="margin:0;">${esc(currentUser.nombre_completo)}</h3>
+          <small class="mu">${esc(currentUser.correo_institucional)}</small>
+        </div>
+      </div>
+      <div class="row"><span>Código de estudiante</span><b>${esc(currentUser.codigo_estudiante)}</b></div>
+      <div class="row"><span>Escuela profesional</span><b>${esc(currentUser.escuela_profesional)}</b></div>
+      <div class="row"><span>Ciclo</span><b>${esc(currentUser.ciclo)}° ciclo</b></div>
+      <div class="row"><span>Intereses</span><b>${esc(currentUser.intereses || 'Ninguno')}</b></div>
+      <button class="auth-submit" id="logoutBtn" style="margin-top:18px;background:#3a2f35;">Cerrar sesión</button>
+    </div>`;
+  }
+
+  const tabsHtml = `<div class="auth-tabs">
+    <button type="button" data-authmode="login" class="${authMode === 'login' ? 'active' : ''}">Iniciar sesión</button>
+    <button type="button" data-authmode="register" class="${authMode === 'register' ? 'active' : ''}">Crear cuenta</button>
+  </div>`;
+
+  if (authMode === 'login') {
+    return `<div class="auth-box">${tabsHtml}
+      <form id="loginForm">
+        <div class="auth-field">
+          <label>Correo institucional</label>
+          <input type="email" id="logCorreo" placeholder="tucorreo@unmsm.edu.pe" required>
+        </div>
+        <div class="auth-field">
+          <label>Contraseña</label>
+          <input type="password" id="logPass" placeholder="Tu contraseña" required>
+        </div>
+        <button type="submit" class="auth-submit">Iniciar sesión</button>
+      </form>
+    </div>`;
+  }
+
+  return `<div class="auth-box">${tabsHtml}
+    <form id="registerForm">
+      <div class="auth-field">
+        <label>Nombre completo</label>
+        <input type="text" id="regNombre" placeholder="Nombres y apellidos" required>
+      </div>
+      <div class="auth-field">
+        <label>Código de estudiante</label>
+        <input type="text" id="regCodigo" maxlength="8" pattern="\\d{8}" placeholder="8 dígitos" required>
+      </div>
+      <div class="auth-field">
+        <label>Correo institucional</label>
+        <input type="email" id="regCorreo" placeholder="tucorreo@unmsm.edu.pe" required>
+      </div>
+      <div class="auth-field">
+        <label>Contraseña</label>
+        <input type="password" id="regPass" minlength="8" placeholder="8+ caracteres, letras y números" required>
+      </div>
+      <div class="auth-field">
+        <label>Escuela profesional</label>
+        <select id="regEscuela" required>
+          <option value="">Elige tu escuela...</option>
+          ${ESCUELAS_UNMSM.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="auth-field">
+        <label>Ciclo</label>
+        <input type="number" id="regCiclo" min="1" max="12" placeholder="1 a 12" required>
+      </div>
+      <div class="auth-field">
+        <label>Intereses</label>
+        <input type="text" id="regIntereses" placeholder="deportes, música, ajedrez">
+      </div>
+      <button type="submit" class="auth-submit">Crear mi cuenta</button>
+    </form>
+  </div>`;
+}
+
 function viewSlip() {
   let h = `<div class="slip"><div class="sh">Cupón de apuestas <span class="badge">${slip.length}</span><button class="sx" data-close>✕</button></div>`;
   if (!slip.length) return h + '<div class="empty">Elige una cuota para armar tu apuesta.</div></div>';
@@ -168,10 +268,18 @@ function updateTotals() {
 
 function render() {
   $('bal').textContent = S.bal.toFixed(2);
+  if ($('userBtn')) {
+    $('userBtn').textContent = currentUser ? `👤 ${currentUser.nombre_completo.split(' ')[0]}` : '👤 Iniciar sesión';
+  }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const m = S.matches.find(x => x.id === openM);
-  $('view').innerHTML = tab === 'm' ? (m ? viewDetail(m) : viewList()) : tab === 'b' ? viewBets() : tab === 'g' ? viewGallery() : viewAdmin();
-  $('hero').hidden = !(tab === 'm' && !m);   // la portada solo se ve en la página de inicio
+  $('view').innerHTML =
+    tab === 'm' ? (m ? viewDetail(m) : viewList()) :
+    tab === 'b' ? viewBets() :
+    tab === 'g' ? viewGallery() :
+    tab === 'u' ? viewAccount() :
+    viewAdmin();
+  $('hero').hidden = !(tab === 'm' && !m);
   $('slip').innerHTML = viewSlip();
   $('slip').classList.toggle('open', slipOpen && slip.length > 0);
   const fab = $('fab');
@@ -182,11 +290,66 @@ function render() {
   updateTotals();
 }
 
-/* ---------- Eventos ---------- */
+/* ---------- Eventos de Formularios (Registro y Login) ---------- */
+document.addEventListener('submit', async e => {
+  if (e.target.id === 'registerForm') {
+    e.preventDefault();
+    const payload = {
+      nombre_completo: $('regNombre').value.trim(),
+      codigo_estudiante: $('regCodigo').value.trim(),
+      correo_institucional: $('regCorreo').value.trim(),
+      password: $('regPass').value,
+      escuela_profesional: $('regEscuela').value,
+      ciclo: $('regCiclo').value,
+      intereses: $('regIntereses').value.trim()
+    };
+    try {
+      const r = await fetch('/api/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await r.json();
+      if (!r.ok) return toast(data.error || 'Error al registrar');
+      currentUser = data.usuario;
+      localStorage.setItem('jijas_user', JSON.stringify(currentUser));
+      toast(`¡Cuenta creada! Bienvenido ${currentUser.nombre_completo}`);
+      render();
+    } catch {
+      toast('No se pudo conectar con el servidor');
+    }
+  }
+
+  if (e.target.id === 'loginForm') {
+    e.preventDefault();
+    try {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          correo_institucional: $('logCorreo').value.trim(),
+          password: $('logPass').value
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) return toast(data.error || 'Correo o contraseña incorrectos');
+      currentUser = data.usuario;
+      localStorage.setItem('jijas_user', JSON.stringify(currentUser));
+      toast(`¡Hola de nuevo, ${currentUser.nombre_completo}!`);
+      render();
+    } catch {
+      toast('No se pudo conectar con el servidor');
+    }
+  }
+});
+
+/* ---------- Eventos de Clics ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest('button, [data-open], [data-fold]'); if (!t) return;
   const d = t.dataset;
   if (d.t) { tab = d.t; openM = null; return render(); }
+  if (d.authmode) { authMode = d.authmode; return render(); }
+  if (t.id === 'logoutBtn') { currentUser = null; localStorage.removeItem('jijas_user'); toast('Sesión cerrada'); return render(); }
   if (d.open) { openM = +d.open; grp = 'pop'; window.scrollTo(0, 0); return render(); }
   if (d.back !== undefined) { openM = null; return render(); }
   if (d.g) { grp = d.g; return render(); }

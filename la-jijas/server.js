@@ -1,27 +1,137 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcryptjs');
+const db = require('./db');
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---------- "Base de datos" en archivo JSON ----------
+// ---------- Base de datos SQLite: Registro e Inicio de Sesión ----------
+app.post('/api/registro', async (req, res) => {
+  try {
+    const {
+      nombre_completo,
+      codigo_estudiante,
+      correo_institucional,
+      password,
+      escuela_profesional,
+      ciclo,
+      intereses
+    } = req.body;
+
+    if (!nombre_completo || !nombre_completo.trim()) {
+      return res.status(400).json({ error: 'Ingresa tu nombre completo.' });
+    }
+    if (!/^\d{8}$/.test(String(codigo_estudiante || '').trim())) {
+      return res.status(400).json({ error: 'El código de estudiante debe tener 8 dígitos.' });
+    }
+    if (!String(correo_institucional || '').trim().toLowerCase().endsWith('@unmsm.edu.pe')) {
+      return res.status(400).json({ error: 'Debes usar tu correo institucional @unmsm.edu.pe.' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+    }
+    if (!escuela_profesional) {
+      return res.status(400).json({ error: 'Selecciona tu escuela profesional.' });
+    }
+    const cicloNum = Number(ciclo);
+    if (!cicloNum || cicloNum < 1 || cicloNum > 12) {
+      return res.status(400).json({ error: 'El ciclo debe estar entre 1 y 12.' });
+    }
+
+    const password_hash = await bcrypt.hash(password, 10);
+
+    const stmt = db.prepare(`
+      INSERT INTO usuarios (
+        nombre_completo, codigo_estudiante, correo_institucional,
+        password_hash, escuela_profesional, ciclo, intereses
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const info = stmt.run(
+      nombre_completo.trim(),
+      String(codigo_estudiante).trim(),
+      correo_institucional.trim().toLowerCase(),
+      password_hash,
+      escuela_profesional,
+      cicloNum,
+      (intereses || '').trim()
+    );
+
+    res.status(201).json({
+      mensaje: 'Cuenta creada con éxito',
+      usuario: {
+        id: info.lastInsertRowid,
+        nombre_completo: nombre_completo.trim(),
+        codigo_estudiante: String(codigo_estudiante).trim(),
+        correo_institucional: correo_institucional.trim().toLowerCase(),
+        escuela_profesional,
+        ciclo: cicloNum,
+        intereses: (intereses || '').trim(),
+        saldo: 1000
+      }
+    });
+  } catch (err) {
+    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({ error: 'Ese código de estudiante o correo ya está registrado.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Error interno al crear la cuenta.' });
+  }
+});
+
+app.post('/api/login', async (req, res) => {
+  try {
+    const { correo_institucional, password } = req.body;
+    const correo = String(correo_institucional || '').trim().toLowerCase();
+
+    const usuario = db
+      .prepare('SELECT * FROM usuarios WHERE correo_institucional = ?')
+      .get(correo);
+
+    if (!usuario) {
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+    }
+
+    const coincide = await bcrypt.compare(password || '', usuario.password_hash);
+    if (!coincide) {
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+    }
+
+    res.json({
+      mensaje: 'Inicio de sesión exitoso',
+      usuario: {
+        id: usuario.id,
+        nombre_completo: usuario.nombre_completo,
+        codigo_estudiante: usuario.codigo_estudiante,
+        correo_institucional: usuario.correo_institucional,
+        escuela_profesional: usuario.escuela_profesional,
+        ciclo: usuario.ciclo,
+        intereses: usuario.intereses,
+        saldo: usuario.saldo
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error interno al iniciar sesión.' });
+  }
+});
+
+// ---------- "Base de datos" en archivo JSON (Partidos y Apuestas) ----------
 const FILE = path.join(__dirname, 'data.json');
 const fresh = () => ({ bal: 1000, matches: [], bets: [] });
 let D;
 try { D = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { D = fresh(); }
-// si data.json es de una versión anterior (mercados simples), se reinicia
 if (D.matches.some(m => !m.mk || !m.mk[0] || !m.mk[0].sels)) D = fresh();
 const save = () => fs.writeFileSync(FILE, JSON.stringify(D, null, 2));
 
 const rnd = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 const r2 = x => Math.round(x * 100) / 100;
-const MARGIN = 0.93; // margen de la casa ~7%
+const MARGIN = 0.93;
 const odd = p => Math.max(1.05, r2(MARGIN / Math.min(Math.max(p, 0.03), 0.97)));
 
-// ---------- Catálogo de mercados Más/Menos (varias líneas cada uno) ----------
-// g = pestañas donde aparece | mean/sc = media y dispersión usadas para calcular las cuotas
 const LINES = {
   goals:     { name: 'Goles totales Más/Menos',          g: ['pop', 'goals'],     lines: [0.5, 1.5, 2.5, 3.5, 4.5], mean: 2.7, sc: 0.9 },
   corners:   { name: 'Más/Menos Córners',                g: ['pop', 'corners'],   lines: [7.5, 8.5, 9.5, 10.5, 11.5], mean: 9.8, sc: 2.2 },
@@ -56,9 +166,9 @@ function makeMarkets(h, a) {
     return { k, name: c.name.replace('{h}', h).replace('{a}', a), g: c.g, cols: 2, lines: true, sels };
   };
 
-  const pb = 0.42 + Math.random() * 0.18;    // ambos anotan
-  const pc = 0.6 + Math.random() * 0.2;      // ambos reciben tarjeta
-  const f = 0.54, ph1 = f * ph / (ph + pa), pa1 = f - ph1; // primer tiempo
+  const pb = 0.42 + Math.random() * 0.18;
+  const pc = 0.6 + Math.random() * 0.2;
+  const f = 0.54, ph1 = f * ph / (ph + pa), pa1 = f - ph1;
 
   const hcp = { k: 'hcp', name: 'Hándicap', g: ['hcp'], cols: 2, lines: true, sels: [] };
   [[-1.5, ph * 0.42], [-0.5, ph], [0.5, ph + pd], [1.5, 1 - pa * 0.4]].forEach(([L, p]) => {
@@ -83,7 +193,6 @@ function makeMarkets(h, a) {
   ];
 }
 
-// ---------- Resultado simulado y liquidación ----------
 const STAT = {
   goals: r => r.gh + r.ga, hgoals: r => r.gh, agoals: r => r.ga, fhgoals: r => r.fhh + r.fha,
   corners: r => r.ch + r.ca, hcorners: r => r.ch, acorners: r => r.ca, fhcorners: r => r.fhch + r.fhca,
@@ -116,7 +225,7 @@ function playMatch() {
   };
 }
 
-// ---------- API ----------
+// ---------- API Partidos y Apuestas ----------
 app.get('/api/state', (req, res) => res.json(D));
 
 app.post('/api/matches', (req, res) => {
@@ -137,7 +246,7 @@ app.post('/api/matches/:id/simulate', (req, res) => {
   const m = D.matches.find(x => x.id === +req.params.id);
   if (!m || m.res) return res.status(400).json({ error: 'Partido no válido' });
   m.res = playMatch();
-  m.mk.forEach(x => x.sels.forEach(s => { s.w = wins(s.id, m.res); })); // marca las selecciones ganadoras
+  m.mk.forEach(x => x.sels.forEach(s => { s.w = wins(s.id, m.res); }));
 
   D.bets.forEach(b => {
     if (b.st !== 'pend') return;
@@ -166,8 +275,8 @@ app.post('/api/bets', (req, res) => {
     const s = mk && mk.sels.find(z => z.id === l.sid);
     const key = l.mid + l.k;
     if (!m || m.res || !s || seen.has(key)) return res.status(400).json({ error: 'Selección inválida' });
-    seen.add(key); // una selección por mercado
-    legs.push({ mid: m.id, k: l.k, sid: s.id, odd: s.odd, name: `${m.h} vs ${m.a}`, mname: mk.name, label: s.label }); // la cuota la fija el servidor
+    seen.add(key);
+    legs.push({ mid: m.id, k: l.k, sid: s.id, odd: s.odd, name: `${m.h} vs ${m.a}`, mname: mk.name, label: s.label });
   }
   const total = legs.reduce((acc, l) => acc * l.odd, 1);
   D.bal = r2(D.bal - stake);
