@@ -273,38 +273,38 @@ const EQUIPOS_B25 = [
   {
     grupo: 'G1',
     nombre: 'Fisichulones F.C.',
-    img: 'img/equipos/fisichulones.jpeg',
+    img: 'img/fisichulones.jpg',
     desc: 'Campeón de la 2ra edición en el ciclo 25-ii. ya despues full decadencia'
   },
   {
     grupo: 'G2',
     nombre: 'Los Caminantes FC',
-    img: 'img/equipos/caminantes.jpeg',
+    img: 'img/caminantes.jpg',
     desc: 'El equipo más borracho en la liga.'
   },
   {
     grupo: 'G3',
     nombre: 'Vodka Juniors',
-    img: 'img/equipos/vodka-juniors.jpeg',
+    img: 'img/vodka-juniors.jpg',
     desc: 'Conocido por perder finales.'
   },
   {
     grupo: 'G4',
     nombre: 'Los Sergios FC',
-    img: 'img/equipos/sergios.jpeg',
+    img: 'img/sergios.jpg',
     desc: 'Equipo con gran potencial pero juegan pal chow. parcha creeper'
   },
   {
     grupo: 'G5',
     nombre: 'G5 No-Stars',
-    img: 'img/equipos/g5-no-stars.jpeg',
-    desc: 'Full fracasaos pechofrios. bien jeick'
+    img: 'img/g5-no-stars.jpg',
+    desc: 'full fracasaos pechofrios'
   },
   {
     grupo: 'G6',
     nombre: 'Los Hijos de Bobasex',
-    img: 'img/equipos/bobasex.jpeg',
-    desc: 'Esta sección existe???.'
+    img: 'img/bobasex.jpg',
+    desc: 'primer campeon de la b25, y despues desaparecieron'
   }
 ];
 
